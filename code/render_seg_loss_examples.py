@@ -427,8 +427,8 @@ def main() -> None:
         axes[intensity_row, 0].set_ylabel(
             f"({chr(97 + row_index)}) {case_id}\n"
             f"{int(healthy.sum()) / 1000:.0f}k voxels\n"
-            f"Dice {control_dice[case_id]['seg_dice_void_32_macro_fg']:.3f}"
-            f"$\\rightarrow${seg_dice[case_id]['seg_dice_void_32_macro_fg']:.3f}\n"
+            f"SegDice {100 * control_dice[case_id]['seg_dice_void_32_macro_fg']:.1f}%"
+            f"$\\rightarrow${100 * seg_dice[case_id]['seg_dice_void_32_macro_fg']:.1f}%\n"
             f"SSIM {control_image[case_id]['ssim']:.3f}"
             f"$\\rightarrow${seg_image[case_id]['ssim']:.3f}",
             fontsize=8.5,

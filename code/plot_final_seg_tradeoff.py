@@ -48,6 +48,7 @@ def main() -> None:
     cases = sorted(case_sets[0])
     delta_ssim = np.asarray([seg_ssim[c] - control_ssim[c] for c in cases])
     delta_dice = np.asarray([seg_dice[c] - control_dice[c] for c in cases])
+    delta_dice_pp = 100.0 * delta_dice
     void_size = np.asarray([healthy[c] for c in cases])
 
     groups = (
@@ -74,21 +75,21 @@ def main() -> None:
     for label, selected, color, marker in groups:
         axis.scatter(
             delta_ssim[selected],
-            delta_dice[selected],
+            delta_dice_pp[selected],
             s=19,
             alpha=0.66,
             c=color,
             marker=marker,
             edgecolors="white",
             linewidths=0.35,
-            label=f"{label} ($n={int(selected.sum())}$)",
+            label=label,
         )
     axis.axhline(0, color="#555555", linewidth=0.75, linestyle="--")
     axis.axvline(0, color="#555555", linewidth=0.75, linestyle="--")
     axis.grid(True, color="#999999", alpha=0.16, linewidth=0.55)
     axis.set_axisbelow(True)
     axis.set_xlabel(r"$\Delta$SSIM (segmentation consistency $-$ control)")
-    axis.set_ylabel(r"$\Delta$SegDice$_{\Omega_h}$")
+    axis.set_ylabel(r"$\Delta$SegDice$_{\Omega_h}$ (percentage points)")
 
     for index, case_id in enumerate(args.selected):
         if case_id not in control_ssim:
@@ -96,7 +97,7 @@ def main() -> None:
         position = cases.index(case_id)
         axis.scatter(
             [delta_ssim[position]],
-            [delta_dice[position]],
+            [delta_dice_pp[position]],
             s=55,
             facecolors="none",
             edgecolors="black",
@@ -105,7 +106,7 @@ def main() -> None:
         )
         axis.annotate(
             f"({chr(97 + index)})",
-            (delta_ssim[position], delta_dice[position]),
+            (delta_ssim[position], delta_dice_pp[position]),
             xytext=((-31, -13) if index == 0 else (-21, 7)),
             textcoords="offset points",
             fontsize=8,
@@ -118,8 +119,9 @@ def main() -> None:
     axis.text(
         0.985,
         0.035,
-        f"SegDice improves: {int(dice_improves.sum())}/{len(cases)}\n"
-        f"Both improve: {int(both_improve.sum())}; SSIM declines: {int(dice_only.sum())}",
+        f"SegDice improves: {100 * dice_improves.mean():.1f}%\n"
+        f"Both improve: {100 * both_improve.mean():.1f}%; "
+        f"SSIM declines: {100 * dice_only.mean():.1f}%",
         transform=axis.transAxes,
         ha="right",
         va="bottom",
@@ -128,7 +130,7 @@ def main() -> None:
     )
     axis.legend(frameon=False, loc="upper left", ncol=1)
     axis.set_xlim(-0.022, 0.026)
-    axis.set_ylim(-0.16, 0.26)
+    axis.set_ylim(-16, 26)
 
     # Preserve the full paired range without allowing a few outliers to
     # compress the main comparison around the origin.
@@ -136,7 +138,7 @@ def main() -> None:
     for _, selected, color, marker in groups:
         inset.scatter(
             delta_ssim[selected],
-            delta_dice[selected],
+            delta_dice_pp[selected],
             s=5,
             alpha=0.55,
             c=color,
