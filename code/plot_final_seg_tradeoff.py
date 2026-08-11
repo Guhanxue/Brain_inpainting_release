@@ -89,7 +89,7 @@ def main() -> None:
     axis.grid(True, color="#999999", alpha=0.16, linewidth=0.55)
     axis.set_axisbelow(True)
     axis.set_xlabel(r"$\Delta$SSIM (segmentation consistency $-$ control)")
-    axis.set_ylabel(r"$\Delta$SegDice$_{\Omega_h}$ (percentage points)")
+    axis.set_ylabel(r"$\Delta$SegDice$_{\Omega_h}$ (%)")
 
     for index, case_id in enumerate(args.selected):
         if case_id not in control_ssim:
