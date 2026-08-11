@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+.venv/
+data/
+checkpoints/
+runs/
+predictions/
+results/
+*.pt
+*.pth
+*.ckpt
+*.nii
+*.nii.gz
+*.npz
+*.zip
+
