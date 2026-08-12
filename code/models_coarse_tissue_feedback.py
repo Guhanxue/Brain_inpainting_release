@@ -16,7 +16,7 @@ import models_winner
 
 
 class StateDictConversionError(ValueError):
-    """The source state is not the exact audited WinnerUNet schema."""
+    """The source state does not match the expected WinnerUNet schema."""
 
 
 class TissueFeedbackOutput(NamedTuple):
@@ -28,8 +28,8 @@ class TissueFeedbackOutput(NamedTuple):
 class CoarseTissueFeedbackWinnerUNet(nn.Module):
     """WinnerUNet plus a coarse-tissue head and a zero-start image residual.
 
-    All experiment arms use this exact module and state schema. Arm behavior is
-    selected outside the state dict through the immutable arm contract.
+    All experiment arms use the same module and initialization. Arm behavior is
+    selected outside the state dictionary through the declared arm configuration.
     """
 
     def __init__(self) -> None:
@@ -91,31 +91,31 @@ class CoarseTissueFeedbackWinnerUNet(nn.Module):
 
     def _validate_base_architecture(self) -> None:
         if len(self.base.ups) != 3:
-            raise RuntimeError("audited WinnerUNet must have exactly three up blocks")
+            raise RuntimeError("WinnerUNet must have exactly three up blocks")
         if not isinstance(self.base.output, nn.Sequential) or len(self.base.output) != 2:
-            raise RuntimeError("audited WinnerUNet output head schema changed")
+            raise RuntimeError("WinnerUNet output head schema changed")
         image_head, activation = self.base.output
         if not isinstance(image_head, nn.Conv3d) or not isinstance(activation, nn.Tanh):
-            raise RuntimeError("audited WinnerUNet image head schema changed")
+            raise RuntimeError("WinnerUNet image head schema changed")
         if (
             image_head.in_channels != C.FINAL_FEATURE_CHANNELS
             or image_head.out_channels != 1
             or image_head.kernel_size != (1, 1, 1)
         ):
-            raise RuntimeError("audited WinnerUNet final feature contract changed")
+            raise RuntimeError("WinnerUNet final feature width changed")
 
     @property
     def image_head(self) -> nn.Conv3d:
         image_head = self.base.output[0]
         if not isinstance(image_head, nn.Conv3d):
-            raise RuntimeError("audited WinnerUNet image head is not Conv3d")
+            raise RuntimeError("WinnerUNet image head is not Conv3d")
         return image_head
 
     @property
     def image_activation(self) -> nn.Tanh:
         activation = self.base.output[1]
         if not isinstance(activation, nn.Tanh):
-            raise RuntimeError("audited WinnerUNet image activation is not Tanh")
+            raise RuntimeError("WinnerUNet image activation is not Tanh")
         return activation
 
     @staticmethod
@@ -192,7 +192,7 @@ def _validate_source_state(
             details.append(f"unexpected keys: {unexpected}")
         raise StateDictConversionError("; ".join(details))
     if tuple(winner_state_dict) != tuple(expected):
-        raise StateDictConversionError("state-dict key order differs from audited WinnerUNet")
+        raise StateDictConversionError("state-dict key order differs from WinnerUNet")
 
     malformed = []
     for name, expected_tensor in expected.items():
@@ -235,7 +235,7 @@ def _convert_against_model(
 def convert_winner_state_dict(
     winner_state_dict: Mapping[str, torch.Tensor],
 ) -> OrderedDict[str, torch.Tensor]:
-    """Strictly copy a Winner state and add the frozen branch initialization."""
+    """Strictly copy a Winner state and add the declared branch initialization."""
 
     return _convert_against_model(winner_state_dict, CoarseTissueFeedbackWinnerUNet())
 

@@ -1,9 +1,5 @@
 #!/usr/bin/env python
-"""3D Gated-conv U-Net for inpainting. Each conv = feature * sigmoid(gate); the gate is
-learned from the input (which includes the mask), so the mask MODULATES features at every
-layer (mask-as-attention) instead of being a passive concatenated channel that the first
-conv+norm dilutes. (Yu et al. 2019 free-form inpainting; aligns with the liver project's
-'gated beats cross-phase attention' finding.)"""
+"""Three-dimensional gated-convolution U-Nets for image inpainting."""
 import math
 import torch
 import torch.nn as nn
@@ -42,8 +38,6 @@ class GatedUNet(nn.Module):
             x = self.d[i](x)
         return self.out(x)
 
-
-# ── EPA cross-attention conditioning (verbatim from congwang CrossAttnMoE / UNETR++ EPA) ──
 
 def _init_param(tensor: torch.Tensor) -> torch.Tensor:
     dim = tensor.shape[-1]
@@ -141,8 +135,7 @@ class _CondConv(nn.Module):                                                     
 
 class GatedCrossAttnUNet(nn.Module):
     """Gated encoder on [voided, mask]; a separate encoder on the CONDITION [mask, ref, mirror];
-    the bottleneck image features CROSS-ATTEND to the condition (EPA) instead of concatenating it.
-    Tests the proposed hypothesis: mask/ref as a queried gated-condition > passive concat channel."""
+    the bottleneck image features cross-attend to the condition instead of concatenating it."""
     def __init__(self, img_in=2, cond_in=3, out_channels=1, ch=(32, 64, 128, 256, 320), spatial=384, proj=32, heads=4):
         super().__init__()
         self.e0 = nn.Sequential(GatedConv3d(img_in, ch[0]), GatedConv3d(ch[0], ch[0]))

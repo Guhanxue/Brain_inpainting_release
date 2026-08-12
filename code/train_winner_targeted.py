@@ -1,11 +1,5 @@
 #!/usr/bin/env python
-"""Train a specification-matched reproduction of the released BraTS winner.
-
-This copy supports an explicitly requested fresh width-64 run.  That run is
-board-oriented: it must use a predeclared endpoint rather than its held-out
-training fold to select a checkpoint, because the legacy global mask pool is
-not fold-clean.
-"""
+"""Train the identity-preserving direct inpainting model."""
 
 from __future__ import annotations
 

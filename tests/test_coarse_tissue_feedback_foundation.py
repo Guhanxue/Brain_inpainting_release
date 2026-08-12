@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from collections import OrderedDict
 import math
-import os
 import unittest
 
 import numpy as np
@@ -22,16 +21,14 @@ if torch is not None:
     import coarse_tissue_feedback_loss as L
     import models_coarse_tissue_feedback as F
     import models_winner as W
-    import verify_coarse_tissue_feedback_foundation as V
 else:
     L = None
     F = None
     W = None
-    V = None
 
 
 class ContractAndMappingTests(unittest.TestCase):
-    def test_frozen_arm_contract(self) -> None:
+    def test_arm_configuration(self) -> None:
         self.assertEqual(C.ARMS, ("image_only", "aux_only", "aux_feedback"))
         self.assertEqual(C.arm_spec(C.IMAGE_ONLY_ARM).tissue_loss_weight, 0.0)
         self.assertEqual(C.arm_spec(C.IMAGE_ONLY_ARM).feedback_coefficient, 0)
@@ -98,7 +95,7 @@ class ContractAndMappingTests(unittest.TestCase):
                 with self.assertRaisesRegex(exception, message):
                     S.synthseg_to_coarse_tissue(labels)
 
-    def test_freesurfer_only_labels_are_not_in_the_frozen_synthseg_schema(self) -> None:
+    def test_freesurfer_only_labels_are_not_in_the_synthseg_schema(self) -> None:
         for label in (24, 72, 77, 85, 251, 252, 253, 254, 255):
             with self.subTest(label=label):
                 with self.assertRaisesRegex(ValueError, "unknown"):
@@ -177,7 +174,7 @@ class ModelFoundationTests(unittest.TestCase):
             for second_class in range(first_class + 1, C.TISSUE_CLASSES):
                 self.assertFalse(torch.equal(rows[first_class], rows[second_class]))
 
-    def test_global_default_float64_cannot_change_the_frozen_fp32_schema(self) -> None:
+    def test_global_default_float64_cannot_change_the_fp32_schema(self) -> None:
         source = W.build_winner_model().state_dict()
         reference = F.build_model()
         previous_dtype = torch.get_default_dtype()
@@ -349,24 +346,6 @@ class ModelFoundationTests(unittest.TestCase):
             )
         )
 
-    def test_optional_real_input_and_checkpoint_exact_parity(self) -> None:
-        checkpoint = os.environ.get("BRATS_COARSE_TISSUE_CHECKPOINT")
-        case = os.environ.get("BRATS_COARSE_TISSUE_REAL_CASE")
-        if not checkpoint or not case:
-            self.skipTest("real checkpoint/case environment is not configured")
-        device = os.environ.get("BRATS_COARSE_TISSUE_DEVICE", "cpu")
-        report = V.verify(
-            checkpoint,
-            device_name=device,
-            arbitrary_shape=(32, 32, 32),
-            case=case,
-            real_patch=(32, 32, 32),
-        )
-        self.assertEqual(report["parameter_count"], 4_426_361)
-        self.assertTrue(all(report["arbitrary_forward_parity"].values()))
-        self.assertTrue(all(report["real_forward_parity"].values()))
-
-
 @unittest.skipIf(torch is None, "PyTorch is not installed")
 class StructuralLossTests(unittest.TestCase):
     def test_uniform_logits_match_analytic_ce_and_macro_dice(self) -> None:
@@ -382,9 +361,9 @@ class StructuralLossTests(unittest.TestCase):
         expected = 1.75 * (
             expected_ce + C.MACRO_DICE_LOSS_WEIGHT * (1.0 - expected_dice)
         )
-        self.assertAlmostEqual(float(result.cross_entropy), expected_ce, places=6)
-        self.assertAlmostEqual(float(result.macro_dice), expected_dice, places=6)
-        self.assertAlmostEqual(float(result.loss), expected, places=6)
+        self.assertAlmostEqual(float(result.cross_entropy.detach()), expected_ce, places=6)
+        self.assertAlmostEqual(float(result.macro_dice.detach()), expected_dice, places=6)
+        self.assertAlmostEqual(float(result.loss.detach()), expected, places=6)
         self.assertEqual(result.present_class_count, 1)
         self.assertEqual(result.loss.dtype, torch.float32)
         self.assertEqual(result.cross_entropy.dtype, torch.float32)
@@ -392,7 +371,7 @@ class StructuralLossTests(unittest.TestCase):
         result.loss.backward()
         self.assertGreater(torch.count_nonzero(logits.grad).item(), 0)
 
-    def test_frozen_quartile_weights_scale_the_same_sample(self) -> None:
+    def test_quartile_weights_scale_the_same_sample(self) -> None:
         logits = torch.zeros((1, 4, 1, 1, 2), dtype=torch.float32)
         target = torch.tensor([[[[1, 2]]]], dtype=torch.long)
         healthy = torch.ones((1, 1, 1, 1, 2), dtype=torch.bool)

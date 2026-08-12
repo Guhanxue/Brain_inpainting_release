@@ -78,7 +78,7 @@ def healthy_void_tissue_loss(
     """Compute CE + macro-Dice using only healthy target voxels.
 
     Labels outside ``healthy_mask`` are never selected, validated, or otherwise
-    consumed. Each sample is reduced independently, multiplied by its frozen
+    consumed. Each sample is reduced independently, multiplied by its declared
     healthy-volume quartile weight, and then averaged across the batch.
     """
 

@@ -30,7 +30,7 @@ code/
   infer_winner_targeted.py         inference with hard output composition
   eval_inpainted_region_seg_dice.py
   models_coarse_tissue_feedback.py feature-level model
-  train_void_local_structure_abc.py
+  train_coarse_tissue_feedback.py  feature-level A/B/C training
   models_gated.py                  input-level gated models
   train_stage2_combo.py            concatenated anatomy-derived inputs
   train_stage2_spade.py            SPADE anatomy conditioning
@@ -93,6 +93,21 @@ python code/train_winner_segloss.py \
   --seg-ckpt checkpoints/frozen_segmenter.pt \
   --w-seg 0.01 --seg-min-void 45000 \
   --out runs/seg001
+```
+
+## Feature-level study
+
+Run each arm from the same direct-model checkpoint. The three choices are
+`image_only` (A), `aux_only` (B), and `aux_feedback` (C).
+
+```bash
+python code/train_coarse_tissue_feedback.py \
+  --arm aux_feedback \
+  --data /path/to/training \
+  --masks /path/to/generated_masks \
+  --structure /path/to/synthseg_labels \
+  --init-checkpoint runs/direct/latest.pt \
+  --out runs/feature_c
 ```
 
 ## Inference

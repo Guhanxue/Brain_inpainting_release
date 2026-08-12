@@ -1,10 +1,9 @@
 #!/usr/bin/env python
-"""Combo-conditioned Stage-2 on LARGE voids (the proposed design).
-Stage-1 = the deterministic MIRROR+ATLAS combo (best structure: mirror gives realism, atlas
-fills the gaps). Stage-2 inpaints the image conditioned on that combo. Trained on
-validation-scale large voids so it's not OOD. The honest structure-first test at the right
-scale. Mirror is computed on the FULL volume (flip about image center ~ mid-sagittal for
-SRI24-centered BraTS) THEN cropped. Reuses train_stage2_struct's build_model/loss_fn verbatim.
+"""Train input-level inpainting with completed-label-derived channels.
+
+The completed parcellation uses contralateral labels where available and a
+population-atlas fallback. It is converted into a subject-calibrated reference
+image and combined with the contralateral T1 image.
 """
 import argparse, json, os, sys, time
 import numpy as np

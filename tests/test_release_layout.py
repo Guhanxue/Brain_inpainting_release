@@ -18,6 +18,7 @@ def test_core_files_are_present() -> None:
         "decoder_phase_correction.py",
         "eval_inpainted_region_seg_dice.py",
         "models_coarse_tissue_feedback.py",
+        "train_coarse_tissue_feedback.py",
         "models_gated.py",
         "train_stage2_combo.py",
         "train_stage2_spade.py",
@@ -40,3 +41,19 @@ def test_release_excludes_internal_documents() -> None:
         for part in path.relative_to(ROOT).parts
     }
     assert forbidden.isdisjoint(relative_parts)
+
+
+def test_release_excludes_internal_gate_artifacts() -> None:
+    forbidden_names = {
+        "eval_void_local_structure_abc.py",
+        "train_void_local_structure_abc.py",
+        "void_local_structure_training_data.py",
+        "test_eval_void_local_structure_abc.py",
+        "test_train_void_local_structure_abc.py",
+    }
+    tracked_names = {path.name for path in ROOT.rglob("*") if path.is_file()}
+    assert forbidden_names.isdisjoint(tracked_names)
+
+    digest = __import__("re").compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])")
+    for path in sorted(CODE.glob("*.py")) + [ROOT / "README.md", ROOT / "METHOD.md"]:
+        assert digest.search(path.read_text(encoding="utf-8")) is None, path

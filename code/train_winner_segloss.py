@@ -1,37 +1,19 @@
-"""Large-void seg-consistency continuation of the width-64 winner run.
+"""Train matched continuations with optional segmentation consistency.
 
-This is a deliberate fork of `train_winner_targeted.py`. Everything about the
-winner contract (architecture, PM1 normalization, 208x208x144 crop,
-healthy-only MAE + whole-crop SSIM, constant Adam 1e-4, EMA) is imported from
-that module unchanged. Two things are added, both opt-in:
+The architecture, PM1 normalization, centered crop, image losses, optimizer,
+and EMA update are inherited from ``train_winner_targeted.py``. A frozen
+32-class parcellation network supplies cross-entropy inside sufficiently large
+healthy voids when ``--w-seg`` is positive. Gradients flow through the frozen
+network into the inpainting model.
 
-1. RESUME. The targeted trainer refuses in-place resume by design. This driver
-   loads raw model/optimizer/RNG state from a previous run's `latest.pt` and
-   EMA weights from `ema_latest.pt`, then continues into a NEW output
-   directory at `start_epoch = checkpoint_epoch + 1`.
-
-2. SEG-CONSISTENCY LOSS ON LARGE VOIDS (`--w-seg > 0`). A frozen 32-class
-   parcellation U-Net scores the composited prediction inside the healthy
-   void; its cross-entropy against SynthSeg labels is added to the winner
-   loss. Gradients flow THROUGH the frozen segmenter into the fill. The term
-   is applied only when the healthy void is at least `--seg-min-void` voxels,
-   which is the stratum where our board gap actually lives.
-
-With `--w-seg 0` this script is a pure continuation and serves as the
-control arm. Both arms therefore run the exact same code path apart from the
-seg term, which is what makes the comparison an A/B rather than two runs.
-
-NORMALIZATION BRIDGE (the footgun this fork exists to handle correctly):
-the segmenter was trained on percentile-[0.5,99.5] [0,1] volumes, while this
-pipeline works in PM1 max-normalized space. Feeding PM1 straight in would
-silently mis-scale it. We invert exactly:
+The segmenter uses percentile-normalized inputs, so the composed PM1
+prediction is converted by
 
     raw  = ((pm1 + 1) / 2) * scale
     x01  = clip((raw - p_lo) / (p_hi - p_lo), 0, 1)
 
-`scale`, `p_lo`, `p_hi` are per-case constants derived from the VOIDED volume,
-which also matches the official scorer's own normalization_tensor convention.
-The map is affine plus clamp, so it is differentiable.
+where the per-case constants are derived from the voided volume. This affine
+map followed by clamping remains differentiable with respect to the prediction.
 """
 
 from __future__ import annotations

@@ -1,9 +1,8 @@
 #!/usr/bin/env python
-"""Structure as a GATED/SPADE PRIOR (the proposed point) -- do NOT concatenate the structure as an
-input channel. GatedSpadeUNet: gated encoder on [voided, mask] ONLY; the MIRROR+ATLAS combo
-structure conditions via SPADE (spatially-adaptive modulation at every decoder layer); output
-= inpainted image. Large voids. Tests whether the structure helps when fed as a modulation
-prior instead of a diluted input channel (the combo Stage-2 used concatenation and lost to plain).
+"""Train input-level inpainting with completed labels supplied through SPADE.
+
+The gated encoder receives only the voided image and fill mask. The completed
+parcellation modulates decoder features at each resolution.
 """
 import argparse, json, os, sys, time
 import numpy as np

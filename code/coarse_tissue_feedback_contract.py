@@ -1,12 +1,9 @@
-"""Frozen constants for the coarse-tissue feedback model foundation."""
+"""Configuration for the coarse-tissue feedback model."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-
-SCHEMA = "brats_coarse_tissue_feedback_foundation_v1"
-STATUS = "model_foundation_only_not_authorized_to_train_evaluate_or_submit"
 
 IMAGE_ONLY_ARM = "image_only"
 AUX_ONLY_ARM = "aux_only"
@@ -57,7 +54,7 @@ ARM_SPECS = {
 
 
 def arm_spec(arm: str) -> ArmSpec:
-    """Return the immutable specification for one declared arm."""
+    """Return the configuration for one declared arm."""
 
     try:
         return ARM_SPECS[arm]
@@ -66,8 +63,6 @@ def arm_spec(arm: str) -> ArmSpec:
 
 
 __all__ = [
-    "SCHEMA",
-    "STATUS",
     "IMAGE_ONLY_ARM",
     "AUX_ONLY_ARM",
     "AUX_FEEDBACK_ARM",

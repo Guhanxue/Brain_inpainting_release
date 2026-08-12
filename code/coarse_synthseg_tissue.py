@@ -11,7 +11,7 @@ GRAY_MATTER_CLASS = 2
 WHITE_MATTER_CLASS = 3
 CLASS_NAMES = ("background", "csf", "gray_matter", "white_matter")
 
-# This is the frozen 32-label SynthSeg schema used by train_stage1_struct.py,
+# This is the 32-label SynthSeg schema used by train_stage1_struct.py,
 # train_stage1_v2.py, train_stage2_struct.py, and build_atlas.py. Unlike the
 # broader legacy make_structure_gt.py helper, this training-facing mapper
 # rejects FreeSurfer-only and unknown labels instead of silently treating them
@@ -91,7 +91,7 @@ def _integer_labels(labels: np.ndarray) -> np.ndarray:
 def synthseg_to_coarse_tissue(labels: np.ndarray) -> np.ndarray:
     """Return uint8 classes 0=background, 1=CSF, 2=GM, 3=WM.
 
-    The input is never modified. Every label must belong to the frozen explicit
+    The input is never modified. Every label must belong to the explicit
     mapping; unknown labels are rejected rather than silently coerced.
     """
 
