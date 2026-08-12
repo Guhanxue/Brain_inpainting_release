@@ -23,6 +23,7 @@ model contract and experiment map.
 ```text
 code/
   models_winner.py                 final 3D U-Net
+  decoder_phase_correction.py      optional decoder-lattice suppression
   winner_repro_data.py             normalization, folds, crops, and masks
   train_winner_targeted.py         direct-model training
   train_winner_segloss.py          matched segmentation-consistency arms
@@ -103,6 +104,12 @@ python code/infer_winner_targeted.py \
   --output predictions/seg001_e124
 ```
 
+For checkpoints with visible period-8 decoder banding, add
+`--phase-correct`. The correction is estimated only from the supplied fill
+mask, is tapered at its boundary, and leaves voxels outside the mask
+unchanged. Each case's measured phase amplitude and correction decision are
+stored in `inference_manifest.json`.
+
 The inference path writes only inside the provided fill mask and restores the
 original NIfTI affine, header, and full-volume geometry. It uses one centered
 crop forward pass; it does not use sliding-window inference for the final
@@ -130,4 +137,3 @@ not a substitute for evaluation against manual neuroanatomical annotations.
 
 Hanxue Gu, Yan Bao, Kaizar Rangwala, Kang Wang, and Yang Yang  
 BraTS Synapse team: **Yangs team**
-

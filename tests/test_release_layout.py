@@ -15,6 +15,7 @@ def test_core_files_are_present() -> None:
         "train_winner_targeted.py",
         "train_winner_segloss.py",
         "infer_winner_targeted.py",
+        "decoder_phase_correction.py",
         "eval_inpainted_region_seg_dice.py",
         "models_coarse_tissue_feedback.py",
         "models_gated.py",

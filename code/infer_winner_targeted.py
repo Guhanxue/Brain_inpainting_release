@@ -17,6 +17,7 @@ import torch
 
 import winner_repro_data as D
 import winner_inference_provenance as P
+from decoder_phase_correction import correct_decoder_phase
 from models_winner import build_winner_model
 from train_winner_targeted import BASE_CONTRACT, contract_for_channels, forward_fill
 
@@ -174,7 +175,8 @@ def infer_case(
     voided_path: str,
     mask_path: str,
     device: torch.device,
-) -> nib.Nifti1Image:
+    phase_config: dict[str, object] | None = None,
+) -> tuple[nib.Nifti1Image, dict[str, object] | None]:
     voided_image = nib.load(voided_path)
     raw_voided = voided_image.get_fdata().astype(np.float32)
     full_mask = nib.load(mask_path).get_fdata() > 0
@@ -187,6 +189,17 @@ def infer_case(
     fill = torch.from_numpy(np.ascontiguousarray(full_mask[slices].astype(np.float32)))[None, None].to(device)
     predictions = [forward_fill(model, voided, fill)[0, 0].float().cpu().numpy() for model in models]
     prediction = np.mean(predictions, axis=0, dtype=np.float32)
+    phase_report = None
+    if phase_config is not None:
+        prediction, report = correct_decoder_phase(
+            prediction,
+            full_mask[slices],
+            axis=int(phase_config["axis"]),
+            period=int(phase_config["period"]),
+            strength=float(phase_config["strength"]),
+            min_ratio=float(phase_config["min_ratio"]),
+        )
+        phase_report = report.to_dict()
     prediction_raw = D.max_denormalize(prediction, scale)
 
     output = raw_voided.copy()
@@ -196,7 +209,8 @@ def infer_case(
     output[slices] = output_view
     if not np.array_equal(output[~full_mask], raw_voided[~full_mask]):
         raise RuntimeError("inference modified voxels outside the supplied mask")
-    return nib.Nifti1Image(output.astype(np.float32), voided_image.affine, voided_image.header)
+    image = nib.Nifti1Image(output.astype(np.float32), voided_image.affine, voided_image.header)
+    return image, phase_report
 
 
 def main() -> None:
@@ -205,6 +219,15 @@ def main() -> None:
     parser.add_argument("--output", required=True)
     parser.add_argument("--checkpoints", nargs="+", required=True)
     parser.add_argument("--force", action="store_true")
+    parser.add_argument(
+        "--phase-correct",
+        action="store_true",
+        help="suppress material period-8 decoder-phase bias inside the fill mask",
+    )
+    parser.add_argument("--phase-axis", type=int, default=1, choices=(0, 1, 2))
+    parser.add_argument("--phase-period", type=int, default=8)
+    parser.add_argument("--phase-strength", type=float, default=1.0)
+    parser.add_argument("--phase-min-ratio", type=float, default=0.05)
     args = parser.parse_args()
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
@@ -223,7 +246,17 @@ def main() -> None:
         torch.backends.cudnn.allow_tf32 = True
         checkpoints = resolve_checkpoints(args.checkpoints)
         models, checkpoint_records, checkpoint_contracts = load_models(checkpoints, device)
+        phase_config = None
+        if args.phase_correct:
+            phase_config = {
+                "axis": args.phase_axis,
+                "period": args.phase_period,
+                "strength": args.phase_strength,
+                "min_ratio": args.phase_min_ratio,
+            }
         inference_contract = {"member_contracts": checkpoint_contracts}
+        if phase_config is not None:
+            inference_contract["decoder_phase_correction"] = phase_config
         case_records = []
         case_files = {}
         for index, (cid, voided_path, mask_path) in enumerate(cases, 1):
@@ -232,7 +265,9 @@ def main() -> None:
             output_path = os.path.realpath(output / f"{cid}-t1n-inference.nii.gz")
             voided_sha256 = P.streamed_sha256(voided_path)
             mask_sha256 = P.streamed_sha256(mask_path)
-            image = infer_case(models, voided_path, mask_path, device)
+            image, phase_report = infer_case(
+                models, voided_path, mask_path, device, phase_config
+            )
             save_nifti_atomic(image, output_path)
             if P.streamed_sha256(voided_path) != voided_sha256:
                 raise RuntimeError(f"{cid}: voided input changed during inference")
@@ -246,6 +281,7 @@ def main() -> None:
                 "mask_sha256": mask_sha256,
                 "output_path": output_path,
                 "output_sha256": P.streamed_sha256(output_path),
+                "decoder_phase_correction": phase_report,
             }
             case_records.append(record)
             case_files[cid] = {
