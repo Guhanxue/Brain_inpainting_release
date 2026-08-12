@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Plot paired SSIM and inpainted-region SegDice changes at epoch 124."""
+"""Plot paired SSIM and inpainted-region SegDice changes."""
 
 from __future__ import annotations
 
@@ -56,22 +56,74 @@ def main() -> None:
         ("10--45k", (void_size >= 10_000) & (void_size < 45_000), "#0072B2", "^"),
         (r"$\geq45$k", void_size >= 45_000, "#D55E00", "s"),
     )
+    strata = (
+        ("$<10$k", void_size < 10_000),
+        ("10--45k", (void_size >= 10_000) & (void_size < 45_000)),
+        ("45--90k", (void_size >= 45_000) & (void_size < 90_000)),
+        (r"$\geq90$k", void_size >= 90_000),
+    )
+    stratum_delta_ssim = np.asarray(
+        [float(delta_ssim[selected].mean()) for _, selected in strata]
+    )
     plt.rcParams.update(
         {
             "font.family": "serif",
             "font.serif": ["Times New Roman", "DejaVu Serif"],
-            "font.size": 9,
-            "axes.labelsize": 10,
-            "xtick.labelsize": 8,
-            "ytick.labelsize": 8,
-            "legend.fontsize": 8,
+            "font.size": 8.5,
+            "axes.labelsize": 8.5,
+            "axes.titlesize": 9,
+            "xtick.labelsize": 7.5,
+            "ytick.labelsize": 7.5,
+            "legend.fontsize": 7.2,
             "axes.spines.top": False,
             "axes.spines.right": False,
+            "axes.linewidth": 0.7,
+            "xtick.major.width": 0.7,
+            "ytick.major.width": 0.7,
             "pdf.fonttype": 42,
             "ps.fonttype": 42,
         }
     )
-    figure, axis = plt.subplots(figsize=(5.35, 3.25))
+    figure, (bar_axis, axis) = plt.subplots(
+        1,
+        2,
+        figsize=(4.9, 2.35),
+        gridspec_kw={"width_ratios": [0.92, 1.28], "wspace": 0.40},
+    )
+
+    # Panel (a): the same four void-size strata used in the manuscript table.
+    positions = np.arange(len(strata))
+    scaled_means = 1_000.0 * stratum_delta_ssim
+    bar_colors = ["#009E73" if value >= 0 else "#D55E00" for value in scaled_means]
+    bars = bar_axis.bar(
+        positions,
+        scaled_means,
+        width=0.68,
+        color=bar_colors,
+        edgecolor="white",
+        linewidth=0.5,
+        zorder=3,
+    )
+    bar_axis.axhline(0, color="#555555", linewidth=0.75)
+    bar_axis.grid(True, axis="y", color="#999999", alpha=0.18, linewidth=0.55)
+    bar_axis.set_axisbelow(True)
+    bar_axis.set_xticks(positions)
+    bar_axis.set_xticklabels([label for label, _ in strata], rotation=18, ha="right")
+    bar_axis.set_xlabel("Healthy-void voxels")
+    bar_axis.set_ylabel(r"$\Delta$SSIM ($\times 10^{-3}$)")
+    bar_axis.set_ylim(-1.65, 3.45)
+    bar_axis.set_title("(a) SSIM by void size", loc="left", fontweight="bold", pad=4)
+    for bar, value in zip(bars, scaled_means):
+        bar_axis.text(
+            bar.get_x() + bar.get_width() / 2,
+            value + (0.10 if value >= 0 else -0.11),
+            f"{value:+.2f}",
+            ha="center",
+            va="bottom" if value >= 0 else "top",
+            fontsize=7.2,
+        )
+
+    # Panel (b): per-case changes for the same paired comparison.
     for label, selected, color, marker in groups:
         axis.scatter(
             delta_ssim[selected],
@@ -88,8 +140,9 @@ def main() -> None:
     axis.axvline(0, color="#555555", linewidth=0.75, linestyle="--")
     axis.grid(True, color="#999999", alpha=0.16, linewidth=0.55)
     axis.set_axisbelow(True)
-    axis.set_xlabel(r"$\Delta$SSIM (segmentation consistency $-$ control)")
+    axis.set_xlabel(r"$\Delta$SSIM (seg. $-$ control)")
     axis.set_ylabel(r"$\Delta$SegDice$_{\Omega_h}$ (%)")
+    axis.set_title("(b) Case-level trade-off", loc="left", fontweight="bold", pad=4)
 
     for index, case_id in enumerate(args.selected):
         if case_id not in control_ssim:
@@ -107,9 +160,10 @@ def main() -> None:
         axis.annotate(
             f"({chr(97 + index)})",
             (delta_ssim[position], delta_dice_pp[position]),
-            xytext=((-31, -13) if index == 0 else (-21, 7)),
+            xytext=((-8, 8) if index == 0 else (0, 8)),
             textcoords="offset points",
-            fontsize=8,
+            ha=("right" if index == 0 else "center"),
+            fontsize=7.5,
             fontweight="bold",
         )
 
@@ -120,13 +174,14 @@ def main() -> None:
         0.985,
         0.035,
         f"SegDice improves: {100 * dice_improves.mean():.1f}%\n"
-        f"Both improve: {100 * both_improve.mean():.1f}%; "
+        f"Both improve: {100 * both_improve.mean():.1f}%\n"
         f"SSIM declines: {100 * dice_only.mean():.1f}%",
         transform=axis.transAxes,
         ha="right",
         va="bottom",
-        fontsize=7.5,
+        fontsize=7.0,
         color="#333333",
+        bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.75, "pad": 0.8},
     )
     axis.legend(frameon=False, loc="upper left", ncol=1)
     axis.set_xlim(-0.022, 0.026)
@@ -134,12 +189,12 @@ def main() -> None:
 
     # Preserve the full paired range without allowing a few outliers to
     # compress the main comparison around the origin.
-    inset = axis.inset_axes([0.69, 0.60, 0.28, 0.34])
+    inset = axis.inset_axes([0.74, 0.64, 0.24, 0.32])
     for _, selected, color, marker in groups:
         inset.scatter(
             delta_ssim[selected],
             delta_dice_pp[selected],
-            s=5,
+            s=7,
             alpha=0.55,
             c=color,
             marker=marker,
@@ -147,10 +202,11 @@ def main() -> None:
         )
     inset.axhline(0, color="#666666", linewidth=0.45, linestyle="--")
     inset.axvline(0, color="#666666", linewidth=0.45, linestyle="--")
-    inset.set_title("Full range", fontsize=7, pad=1.5)
-    inset.tick_params(axis="both", labelsize=5.5, pad=1)
+    inset.set_title("Full range", loc="left", fontsize=7, pad=1.5)
+    inset.tick_params(axis="both", labelsize=7, pad=1)
     inset.grid(True, color="#999999", alpha=0.12, linewidth=0.35)
-    figure.tight_layout(pad=0.45)
+    inset.patch.set_alpha(0.95)
+    figure.subplots_adjust(left=0.095, right=0.995, bottom=0.23, top=0.91)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(args.out, bbox_inches="tight", pad_inches=0.03)
     figure.savefig(args.out.with_suffix(".png"), dpi=400, bbox_inches="tight", pad_inches=0.03)
@@ -161,6 +217,10 @@ def main() -> None:
         "n_cases": len(cases),
         "mean_delta_ssim": float(delta_ssim.mean()),
         "mean_delta_segdice": float(delta_dice.mean()),
+        "stratum_mean_delta_ssim": {
+            label: float(value)
+            for (label, _), value in zip(strata, stratum_delta_ssim)
+        },
         "segdice_improved": int(dice_improves.sum()),
         "both_improved": int(both_improve.sum()),
         "segdice_improved_ssim_declined": int(dice_only.sum()),
